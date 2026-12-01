@@ -76,5 +76,16 @@ namespace url_shortener.Controllers
 
             return Ok(clickStats);
         }
+
+        [HttpDelete("{shortCode}")]
+        public async Task<IActionResult> DeleteUrl(string shortCode)
+        {
+            var url = await _context.Urls.FirstOrDefaultAsync(u => u.ShortUrl == shortCode);
+            if (url is null) return NotFound();
+
+            _context.Urls.Remove(url);
+            await _context.SaveChangesAsync();
+            return NoContent();
+        }
     }
 }
