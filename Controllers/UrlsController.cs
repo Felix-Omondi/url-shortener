@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Razor.TagHelpers;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Internal;
 using url_shortener.Data;
 using url_shortener.Models;
 using url_shortener.Services;
@@ -58,6 +60,21 @@ namespace url_shortener.Controllers
             await _context.SaveChangesAsync();
 
             return Redirect(url.OriginalUrl);
+        }
+
+        [HttpGet("/stats/{shortCode}")]
+        public async Task<IActionResult> GetStatistics(string shortCode)
+        {
+            var url = await _context.Urls.FirstOrDefaultAsync(u => u.ShortUrl == shortCode);
+            if (url is null) return NotFound();
+
+            var clickStats = new ClickStatistic
+            {
+                ShortUrl = url.ShortUrl,
+                Clicks = url.Clicks
+            };
+
+            return Ok(clickStats);
         }
     }
 }
