@@ -56,6 +56,7 @@ namespace url_shortener.Controllers
                 _logger.LogInformation("FETCHING DATA FROM CACHE");
                 if (cachedUrl.ExpirationTime < DateTime.UtcNow)
                 {
+                    await _cache.RemoveAsync<Url>(shortCode);
                     return NotFound("Link already expired");
                 }
 
