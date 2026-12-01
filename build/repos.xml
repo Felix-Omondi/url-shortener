@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Repositories>
+    <Repository>
+        <Name>RedisCachingLibrary</Name>
+        <Branch>main</Branch>
+    </Repository>
+</Repositories>

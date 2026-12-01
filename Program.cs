@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using RedisCachingLibrary;
 using Scalar.AspNetCore;
 using url_shortener.Data;
 
@@ -12,6 +13,14 @@ string connectionString = builder.Configuration.GetConnectionString("DefaultConn
 builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString: connectionString).UseSnakeCaseNamingConvention());
 
 builder.Services.AddControllers();
+
+builder.Services.AddStackExchangeRedisCache(options =>
+{
+    options.Configuration = "localhost:6379";
+    options.InstanceName = "MyApp_";
+});
+
+builder.Services.AddScoped<IRedisCacheService, RedisCacheService>();
 
 var app = builder.Build();
 

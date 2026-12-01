@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Razor.TagHelpers;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Metadata.Internal;
+using RedisCachingLibrary;
 using url_shortener.Data;
 using url_shortener.Models;
 using url_shortener.Services;
@@ -13,10 +12,14 @@ namespace url_shortener.Controllers
     public class UrlsController : ControllerBase
     {
         private readonly AppDbContext _context;
+        private readonly IRedisCacheService _cache;
+        private readonly ILogger<UrlsController> _logger;
 
-        public UrlsController(AppDbContext context)
+        public UrlsController(AppDbContext context, IRedisCacheService cache, ILogger<UrlsController> logger)
         {
             _context = context;
+            _cache = cache;
+            _logger = logger;
         }
 
         [HttpPost("/shorten")]
@@ -38,12 +41,30 @@ namespace url_shortener.Controllers
             _context.Urls.Add(newUrl);
             await _context.SaveChangesAsync();
 
+            await _cache.SetAsync<Url>(newUrl.ShortUrl, newUrl);
+
             return Ok(newUrl);
         }
 
         [HttpGet("/{shortCode}")]
         public async Task<IActionResult> RedirectToUrl(string shortCode)
         {
+            var cachedUrl = await _cache.GetAsync<Url>(shortCode);
+
+            if (cachedUrl is not null)
+            {
+                _logger.LogInformation("FETCHING DATA FROM CACHE");
+                if (cachedUrl.ExpirationTime < DateTime.UtcNow)
+                {
+                    return NotFound("Link already expired");
+                }
+
+                await UpdateClicks(cachedUrl.ShortUrl);
+
+                return Redirect(cachedUrl.OriginalUrl);
+            }
+
+            _logger.LogInformation("FETCHING DATA FROM DB");
             var url = await _context.Urls.FirstOrDefaultAsync(u => u.ShortUrl == shortCode);
             if (url is null)
             {
@@ -55,9 +76,9 @@ namespace url_shortener.Controllers
                 return NotFound("Link already expired");
             }
 
-            url.Clicks += 1;
+            await _cache.SetAsync<Url>(url.ShortUrl, url);
 
-            await _context.SaveChangesAsync();
+            await UpdateClicks(shortCode);
 
             return Redirect(url.OriginalUrl);
         }
@@ -85,7 +106,18 @@ namespace url_shortener.Controllers
 
             _context.Urls.Remove(url);
             await _context.SaveChangesAsync();
+
+            await _cache.RemoveAsync<Url>(shortCode);
             return NoContent();
+        }
+
+        public async Task<bool> UpdateClicks(string shortCode)
+        {
+            int rowsAffected = await _context.Urls
+                    .Where(u => u.ShortUrl == shortCode)
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(u => u.Clicks, u => u.Clicks + 1));
+
+            return rowsAffected > 0;
         }
     }
 }
