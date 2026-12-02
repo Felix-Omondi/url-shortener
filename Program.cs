@@ -10,13 +10,15 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddOpenApi();
 
 string connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? "";
+System.Console.WriteLine($"CONNECTION STRING: {connectionString}");
 builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString: connectionString).UseSnakeCaseNamingConvention());
 
 builder.Services.AddControllers();
 
 builder.Services.AddStackExchangeRedisCache(options =>
 {
-    options.Configuration = "localhost:6379";
+    // options.Configuration = "localhost:6379";
+    options.Configuration = builder.Configuration.GetConnectionString("Redis");
     options.InstanceName = "MyApp_";
 });
 
